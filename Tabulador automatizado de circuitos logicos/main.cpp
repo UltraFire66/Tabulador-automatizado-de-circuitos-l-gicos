@@ -1,4 +1,5 @@
 #include <bits/stdc++.h>
+#include <omp.h>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -9,7 +10,7 @@
 #include <chrono>  // para usar o relogio
 #include "BT.h"
 
-#define txt "./exemplos/mega_brain_atomico.txt"
+#define txt "./exemplos/mega_brain_17.txt"
 
 
 #include <windows.h>
@@ -302,20 +303,24 @@ bool validarCaso(string linha, int numVariaveis, int numeroLinha) {
 // VALIDAÇÃO DO ARQUIVO COMPLETO
 // ============================================================
 
-bool validarArquivo(string caminho) {
+bool validarArquivo(const string& caminho, vector<string>& linhas) {
 
     ifstream arquivo(caminho);
 
     if (!arquivo.is_open()) {
-
-        cerr << "Erro: nao foi possivel abrir o arquivo."
-             << endl;
-
+        cerr << "Erro: nao foi possivel abrir o arquivo." << endl;
         return false;
     }
 
-    vector<string> linhas;
+    linhas.clear();
     string linha;
+
+    // Lê todas as linhas uma única vez; o vector fica com o arquivo inteiro.
+    while (getline(arquivo, linha)) {
+        linhas.push_back(move(linha));
+    }
+
+    arquivo.close();
 
     // Lê todas as linhas sem alterar o arquivo original.
     while (getline(arquivo, linha)) {
@@ -603,6 +608,8 @@ int percorreArvore(cel* no,vector<int> variaveis, unordered_map<char,int> Mvaria
     }
 
 
+   
+
 
 }
 
@@ -617,12 +624,12 @@ int main(){
     // ETAPA 0: VALIDAR ENTRADAS
     // =====================================
 
-    if (!validarArquivo(txt)) {
+    vector<string> linhas;
 
+    if (!validarArquivo(txt, linhas)) {
         cout << endl;
         cout << "Execucao interrompida devido a erros "
-             << "no arquivo de entrada." << endl;
-
+            << "no arquivo de entrada." << endl;
         return 1;
     }
 
@@ -761,7 +768,7 @@ int main(){
     
     int res = cl2.find('|');
 
-    if(res == string::npos){  //isso nao funciona, qual a lógica por tras?
+    if(res == string::npos){
         ModoMegaBrain = 1;
     }
     
@@ -770,39 +777,40 @@ int main(){
 
     if(!ModoMegaBrain){
 
-
+        #pragma omp parallel for reduction(+:acertos, erros) schedule(static)
         for(int i = 0 ; i < numCasos ; i++){
-    
-            getline(f,cl); //linha contendo o caso de teste
+
+            getline(f,cl);
+            const string& linha = linhas[3 + i]; //linha contendo o caso de teste
             int cont = 0;
     
-            while(cl[cont] != '|'){
-                if(cl[cont] == '1' || cl[cont] == '0'){
+            while(linha[cont] != '|'){
+                if(linha[cont] == '1' || linha[cont] == '0'){
                     
-                    caso.variaveis.push_back((int) (cl[cont]-'0')); //colocando os valores do txt em ordem no vector e resultado do caso
+                    caso.variaveis.push_back((int) (linha[cont]-'0')); //colocando os valores do txt em ordem no vector e resultado do caso
                 
                 }
     
                  cont++;
             }
     
-            caso.resultado = (int) (cl[cont+2]-'0');
+            caso.resultado = (int) (linha[cont+2]-'0');
     
     
             //imprimindo o caso atual na tela
-            cout << "caso: ";
+            //cout << "caso: ";
     
-            for(auto v : caso.variaveis){
-                cout << v << " , ";
-            }
-            cout << " | " << caso.resultado << endl;
+            //for(auto v : caso.variaveis){
+            //    cout << v << " , ";
+            //}
+            //cout << " | " << caso.resultado << endl;
     
     
             
             //aqui eu preciso percorrer a arvore e verificar se o resultado esta certo
             int resultadoReal = percorreArvore(a1->raiz,caso.variaveis,Mvariaveis);
     
-            cout << endl << "resultado real: " << resultadoReal << endl << endl;
+            //cout << endl << "resultado real: " << resultadoReal << endl << endl;
             
             if(caso.resultado == resultadoReal){
                 acertos++;
@@ -821,23 +829,26 @@ int main(){
        
         numCasos = pow(2,numVariaveis);
 
-       for(int i = 0 ; i < pow(2,numVariaveis) ; i++){
+
+       #pragma omp parallel for reduction(+:acertos, erros)
+       for(int i = 0 ; i < numCasos ; i++){
             
             getline(f,cl);
-            caso.resultado = cl[0]-'0';
+
+            caso.resultado = (linhas[i+3])[0]-'0';
 
             for(int j = 0 ; j < numVariaveis ; j++){ // pegando o numero em binario e dividindo os bits para todas as variaveis usando mascaramento
 
                 caso.variaveis.push_back((i >> (numVariaveis-1-j) & 1));
-                cout << "  " << caso.variaveis[j];
+                //cout << "  " << caso.variaveis[j];
             
             }
-            cout << " | " << caso.resultado;
+            //cout << " | " << caso.resultado;
 
             // com as variaveis com seus respectivos valores, percorro a arvore e trago o resultado pra ver se o usuario acertou ou nao
             int resultadoReal = percorreArvore(a1->raiz,caso.variaveis,Mvariaveis);
     
-            cout << endl << "resultado real: " << resultadoReal << endl << endl;
+            //cout << endl << "resultado real: " << resultadoReal << endl << endl;
             
             if(caso.resultado == resultadoReal){
                 acertos++;
@@ -847,7 +858,7 @@ int main(){
             }
 
 
-            cout << endl;
+            //cout << endl;
             caso.variaveis.clear();//limpando o vetor de variaveis para colocar as variaveis do proximo caso
        }
 
